@@ -1,0 +1,21 @@
+# dependencies
+node_modules/
+
+# build output (anchored — never swallow nested paths)
+/dist/
+/.wrangler/
+
+# generated at build from /IMG — do not commit
+/public/img/
+
+# env / local
+.env
+.env.*
+.dev.vars
+*.local
+
+# editor
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store

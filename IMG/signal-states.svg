@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">
+  <rect width="1600" height="900" fill="#05080B"/>
+  <g stroke="#12492F" stroke-width="1">
+    <path d="M0 450H1600" opacity=".6"/><path d="M400 100V800M800 100V800M1200 100V800" opacity=".4"/>
+  </g>
+  <g stroke="#35F0A0" stroke-width="2" fill="none">
+    <path d="M40 450l20-60 15 110 20-90 15 70 20-120 15 140 20-80 15 40 20-70 15 90 20-50 15 30 20-60 15 50 20-30 15 20 20-40" opacity=".5"/>
+    <path d="M440 450l30-40 30 70 30-90 30 80 30-60 30 40 30-50 30 60 30-40 30 20 30-30" opacity=".65"/>
+    <path d="M840 450q40-120 80 0t80 0 80 0 80 0" opacity=".8"/>
+    <path d="M1240 450q40-140 80 0t80 0 80 0 80 0"/>
+  </g>
+</svg>
