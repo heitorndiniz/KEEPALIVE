@@ -3,6 +3,5 @@
 export const CONTRACT_ADDRESS = "";
 export const PUMP_URL = "";
 export const SOCIAL = {
-  x: "",
-  telegram: "",
+  x: "https://x.com/keepalivesol",
 };

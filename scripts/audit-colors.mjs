@@ -30,7 +30,9 @@ for (const dir of SCAN_DIRS) files.push(...walk(dir));
 
 const violations = [];
 for (const file of files) {
-  const text = readFileSync(file, "utf8");
+  // `%23` is a URL-encoded `#`: colors inside data: URI SVGs (the cursors)
+  // would otherwise slip past the audit entirely
+  const text = readFileSync(file, "utf8").replaceAll("%23", "#");
   const lines = text.split("\n");
   lines.forEach((line, i) => {
     for (const m of line.matchAll(HEX_RE)) {

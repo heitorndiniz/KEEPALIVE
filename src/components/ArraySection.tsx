@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { memo, useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { isOnBearing, targetBearing, TAU } from "../lib/array";
 import { arrayAgreement, bearingLock, bearingLost } from "../lib/audio";
 import { CountRoll } from "./CountRoll";
@@ -18,7 +18,7 @@ const deg = (rad: number) => Math.round((rad / TAU) * 360) % 360;
  * the page. Alignment is a shared act with a visible result; it does not
  * speed up or gate the decode, and the copy never implies that it does.
  */
-export function ArraySection({ roster, youId, aim }: ArraySectionProps) {
+function ArraySectionImpl({ roster, youId, aim }: ArraySectionProps) {
   const [bearing, setBearing] = useState(0);
   const [stats, setStats] = useState({ aligned: 0, total: 0, target: 0 });
 
@@ -88,7 +88,7 @@ export function ArraySection({ roster, youId, aim }: ArraySectionProps) {
           roster={roster}
           youId={youId}
           onAim={handleAim}
-          className="aspect-square w-full max-w-sm cursor-crosshair self-center"
+          className="aspect-square w-full max-w-sm self-center"
         />
 
         <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3">
@@ -155,3 +155,6 @@ export function ArraySection({ roster, youId, aim }: ArraySectionProps) {
     </section>
   );
 }
+
+// memoised: the station re-renders every second for its clocks
+export const ArraySection = memo(ArraySectionImpl);

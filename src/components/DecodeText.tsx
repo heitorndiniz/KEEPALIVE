@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useState, type ReactNode } from "react";
 import { revealFraction } from "../lib/signal";
 import { useReducedMotion } from "../lib/useReducedMotion";
 
@@ -41,7 +41,7 @@ interface DecodeTextProps {
  * ~8fps — never one timer per character. Under prefers-reduced-motion the
  * noise freezes but words still resolve.
  */
-export function DecodeText({
+function DecodeTextImpl({
   body,
   seq,
   listeners,
@@ -104,3 +104,6 @@ export function DecodeText({
     </pre>
   );
 }
+
+// memoised: the station re-renders every second for its clocks
+export const DecodeText = memo(DecodeTextImpl);

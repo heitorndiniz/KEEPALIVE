@@ -1,6 +1,18 @@
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import { PALETTE } from "../lib/palette";
+import { useInViewRef } from "../lib/useInView";
 import { useReducedMotion } from "../lib/useReducedMotion";
+
+/** The same five colours, as channels, for direct pixel writes. */
+const rgb = (hex: string): [number, number, number] => [
+  parseInt(hex.slice(1, 3), 16),
+  parseInt(hex.slice(3, 5), 16),
+  parseInt(hex.slice(5, 7), 16),
+];
+const VOID_RGB = rgb(PALETTE.void);
+const DIM_RGB = rgb(PALETTE.signalDim);
+const SIGNAL_RGB = rgb(PALETTE.signal);
+const AMBER_RGB = rgb(PALETTE.amber);
 
 interface WaterfallProps {
   /** 0..1 — carrier prominence */
@@ -17,17 +29,14 @@ const ROW_MS = 55;
  * carrier spike sharpens out of the noise floor at the center frequency —
  * which is exactly what more listeners buy you.
  */
-export function Waterfall({
-  strength,
-  locked = false,
-  className,
-}: WaterfallProps) {
+function WaterfallImpl({ strength, locked = false, className }: WaterfallProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const strengthRef = useRef(strength);
   strengthRef.current = strength;
   const lockedRef = useRef(locked);
   lockedRef.current = locked;
   const reduced = useReducedMotion();
+  const visible = useInViewRef(canvasRef);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -57,27 +66,40 @@ export function Waterfall({
       // scroll everything down one pixel
       ctx.drawImage(canvas, 0, 1);
 
-      // new spectrum row along the top
+      // New spectrum row along the top, written as one ImageData rather than
+      // a fillRect per pixel — same picture, one call instead of hundreds.
+      // Intensity is a blend toward the void colour, which is exactly what
+      // globalAlpha was doing, so nothing off-palette is ever produced.
+      const row = ctx.createImageData(w, 1);
+      const px = row.data;
       const center = w / 2;
       const width = 26 - 20 * s; // carrier narrows as the signal firms up
+
       for (let x = 0; x < w; x++) {
-        const d = Math.abs(x - center);
+        const d = x - center;
         const carrier = Math.exp(-(d * d) / (2 * width * width)) * s;
         const floor = Math.random() * (0.34 - 0.2 * s);
         const v = Math.min(1, carrier + floor);
-        if (v < 0.12) {
-          ctx.fillStyle = PALETTE.void;
-        } else if (v < 0.42) {
-          ctx.fillStyle = PALETTE.signalDim;
-        } else if (v < 0.86 || !lockedRef.current) {
-          ctx.fillStyle = PALETTE.signal;
-        } else {
-          ctx.fillStyle = PALETTE.amber;
+
+        let c = VOID_RGB;
+        let a = 1;
+        if (v >= 0.12) {
+          c =
+            v < 0.42
+              ? DIM_RGB
+              : v < 0.86 || !lockedRef.current
+                ? SIGNAL_RGB
+                : AMBER_RGB;
+          a = 0.35 + 0.65 * v;
         }
-        ctx.globalAlpha = v < 0.12 ? 1 : 0.35 + 0.65 * v;
-        ctx.fillRect(x, 0, 1, 1);
+
+        const i = x * 4;
+        px[i] = VOID_RGB[0] + (c[0] - VOID_RGB[0]) * a;
+        px[i + 1] = VOID_RGB[1] + (c[1] - VOID_RGB[1]) * a;
+        px[i + 2] = VOID_RGB[2] + (c[2] - VOID_RGB[2]) * a;
+        px[i + 3] = 255;
       }
-      ctx.globalAlpha = 1;
+      ctx.putImageData(row, 0, 0);
     };
 
     if (reduced) {
@@ -85,7 +107,7 @@ export function Waterfall({
       for (let i = 0; i < canvas.height; i++) drawRow();
     } else {
       const loop = (t: number) => {
-        if (t - last > ROW_MS) {
+        if (visible.current && t - last > ROW_MS) {
           drawRow();
           last = t;
         }
@@ -109,3 +131,5 @@ export function Waterfall({
     />
   );
 }
+
+export const Waterfall = memo(WaterfallImpl);

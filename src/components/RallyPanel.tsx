@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import { CountRoll } from "./CountRoll";
 
 interface RallyPanelProps {
@@ -11,7 +11,7 @@ interface RallyPanelProps {
  * Every number here is measured. There is no timer and no deadline — the
  * window is open exactly as long as enough people stay connected.
  */
-export function RallyPanel({ listeners, threshold }: RallyPanelProps) {
+function RallyPanelImpl({ listeners, threshold }: RallyPanelProps) {
   const [copied, setCopied] = useState(false);
   const missing = Math.max(0, threshold - listeners);
   const locked = missing === 0;
@@ -84,3 +84,6 @@ export function RallyPanel({ listeners, threshold }: RallyPanelProps) {
     </section>
   );
 }
+
+// memoised: the station re-renders every second for its clocks
+export const RallyPanel = memo(RallyPanelImpl);

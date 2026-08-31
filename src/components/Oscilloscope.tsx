@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import { PALETTE } from "../lib/palette";
+import { useInViewRef } from "../lib/useInView";
 import { useReducedMotion } from "../lib/useReducedMotion";
 
 interface OscilloscopeProps {
@@ -13,11 +14,12 @@ interface OscilloscopeProps {
  * frame instead of clearing it. Renders a single static frame under
  * prefers-reduced-motion.
  */
-export function Oscilloscope({ strength, className }: OscilloscopeProps) {
+function OscilloscopeImpl({ strength, className }: OscilloscopeProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const strengthRef = useRef(strength);
   strengthRef.current = strength;
   const reduced = useReducedMotion();
+  const visible = useInViewRef(canvasRef);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -65,15 +67,13 @@ export function Oscilloscope({ strength, className }: OscilloscopeProps) {
       ctx.stroke();
       ctx.globalAlpha = 1;
 
-      // trace
+      // trace — built once, stroked twice: a wide faint pass under a tight
+      // bright one fakes the phosphor halo far more cheaply than shadowBlur,
+      // which would re-filter the whole path every frame
       const amp = (h / 3) * (0.2 + 0.8 * s);
       const noiseAmp = (h / 3) * (1 - s) * 0.9;
+      const step = Math.max(2, Math.round(1.5 * dpr));
       ctx.beginPath();
-      ctx.strokeStyle = PALETTE.signal;
-      ctx.lineWidth = Math.max(1.5, 1.2 * dpr);
-      ctx.shadowColor = PALETTE.signal;
-      ctx.shadowBlur = 2 + 8 * s;
-      const step = Math.max(1, Math.floor(dpr));
       for (let x = 0; x <= w; x += step) {
         const t = x / w;
         const clean =
@@ -84,8 +84,14 @@ export function Oscilloscope({ strength, className }: OscilloscopeProps) {
         if (x === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
+      ctx.strokeStyle = PALETTE.signal;
+      ctx.globalAlpha = 0.12 + 0.16 * s;
+      ctx.lineWidth = (3 + 3 * s) * dpr;
       ctx.stroke();
-      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = Math.max(1.5, 1.2 * dpr);
+      ctx.stroke();
+
       phase += 0.045;
     };
 
@@ -93,7 +99,7 @@ export function Oscilloscope({ strength, className }: OscilloscopeProps) {
       drawFrame();
     } else {
       const loop = () => {
-        drawFrame();
+        if (visible.current) drawFrame();
         raf = requestAnimationFrame(loop);
       };
       raf = requestAnimationFrame(loop);
@@ -107,3 +113,6 @@ export function Oscilloscope({ strength, className }: OscilloscopeProps) {
 
   return <canvas ref={canvasRef} className={className} aria-hidden />;
 }
+
+// the station re-renders once a second for its clocks; the trace must not
+export const Oscilloscope = memo(OscilloscopeImpl);

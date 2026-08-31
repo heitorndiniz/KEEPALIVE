@@ -1,4 +1,5 @@
 import {
+  memo,
   useCallback,
   useEffect,
   useRef,
@@ -15,6 +16,7 @@ import {
 } from "../lib/array";
 import { detentTick } from "../lib/audio";
 import { PALETTE } from "../lib/palette";
+import { useInViewRef } from "../lib/useInView";
 import { useReducedMotion } from "../lib/useReducedMotion";
 
 interface DishArrayProps {
@@ -46,8 +48,9 @@ function clamp(v: number, lo: number, hi: number): number {
  * would otherwise re-render the page continuously. The canvas samples the
  * ref on each frame instead.
  */
-export function DishArray({ roster, youId, onAim, className }: DishArrayProps) {
+function DishArrayImpl({ roster, youId, onAim, className }: DishArrayProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const visible = useInViewRef(canvasRef);
   const youRef = useRef(youId);
   youRef.current = youId;
   // rendered positions, eased toward their slot so rank shifts do not teleport
@@ -187,53 +190,77 @@ export function DishArray({ roster, youId, onAim, className }: DishArrayProps) {
       const consensus = count > 0 ? aligned / count : 0;
       const agreeing = consensus >= 0.5 && aligned >= 2;
 
-      // pass 2: beams. aligned dishes reach further, and once the array
-      // agrees they all reach the same way — a parallel wavefront
-      for (const p of placed) {
+      // Passes 2 and 3 batch every dish of the same kind into ONE path each.
+      // A room of two hundred listeners is three strokes and three fills, not
+      // six hundred draw calls, and shadowBlur never appears in a loop — it
+      // is the most expensive thing a canvas can do per item.
+      const beam = (p: (typeof placed)[number]) => {
         const len = p.on
           ? dot * (4.5 + (agreeing ? 9 * consensus : 0))
           : dot * 2.4;
-        ctx.beginPath();
-        ctx.strokeStyle = p.mine
-          ? PALETTE.amber
-          : p.on
-            ? PALETTE.signal
-            : PALETTE.signalDim;
-        ctx.globalAlpha = p.mine ? 0.95 : p.on ? 0.8 : 0.45;
-        ctx.lineWidth = (p.mine ? 1.8 : 1.2) * dpr;
-        if (p.on && agreeing) {
-          ctx.shadowColor = PALETTE.signal;
-          ctx.shadowBlur = 6 * consensus;
-        }
         ctx.moveTo(p.x, p.y);
         ctx.lineTo(
           p.x + Math.cos(p.bearing) * len,
           p.y + Math.sin(p.bearing) * len,
         );
-        ctx.stroke();
-        ctx.shadowBlur = 0;
-      }
+      };
 
-      // pass 3: the dishes themselves, drawn over their beams
-      for (const p of placed) {
+      const strokeGroup = (
+        pick: (p: (typeof placed)[number]) => boolean,
+        color: string,
+        alpha: number,
+        width: number,
+      ) => {
+        let any = false;
         ctx.beginPath();
-        ctx.fillStyle = p.mine
-          ? PALETTE.amber
-          : p.on
-            ? PALETTE.signal
-            : PALETTE.signalDim;
-        ctx.globalAlpha = p.mine ? 1 : p.on ? 0.95 : 0.6;
-        ctx.arc(p.x, p.y, p.mine ? dot * 1.25 : dot, 0, TAU);
-        ctx.fill();
-
-        if (p.mine) {
-          ctx.beginPath();
-          ctx.strokeStyle = PALETTE.amber;
-          ctx.globalAlpha = 0.85;
-          ctx.lineWidth = 1.3 * dpr;
-          ctx.arc(p.x, p.y, dot * 2.6, 0, TAU);
-          ctx.stroke();
+        for (const p of placed) {
+          if (!pick(p)) continue;
+          beam(p);
+          any = true;
         }
+        if (!any) return;
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = alpha;
+        ctx.lineWidth = width;
+        ctx.stroke();
+      };
+
+      strokeGroup((p) => !p.mine && !p.on, PALETTE.signalDim, 0.45, 1.2 * dpr);
+      strokeGroup((p) => !p.mine && p.on, PALETTE.signal, 0.8, 1.2 * dpr);
+      strokeGroup((p) => p.mine, PALETTE.amber, 0.95, 1.8 * dpr);
+
+      const fillGroup = (
+        pick: (p: (typeof placed)[number]) => boolean,
+        color: string,
+        alpha: number,
+        radius: number,
+      ) => {
+        let any = false;
+        ctx.beginPath();
+        for (const p of placed) {
+          if (!pick(p)) continue;
+          ctx.moveTo(p.x + radius, p.y);
+          ctx.arc(p.x, p.y, radius, 0, TAU);
+          any = true;
+        }
+        if (!any) return;
+        ctx.fillStyle = color;
+        ctx.globalAlpha = alpha;
+        ctx.fill();
+      };
+
+      fillGroup((p) => !p.mine && !p.on, PALETTE.signalDim, 0.6, dot);
+      fillGroup((p) => !p.mine && p.on, PALETTE.signal, 0.95, dot);
+
+      const mine = placed.find((p) => p.mine);
+      if (mine) {
+        fillGroup((p) => p.mine, PALETTE.amber, 1, dot * 1.25);
+        ctx.beginPath();
+        ctx.strokeStyle = PALETTE.amber;
+        ctx.globalAlpha = 0.85;
+        ctx.lineWidth = 1.3 * dpr;
+        ctx.arc(mine.x, mine.y, dot * 2.6, 0, TAU);
+        ctx.stroke();
       }
       ctx.globalAlpha = 1;
 
@@ -259,7 +286,7 @@ export function DishArray({ roster, youId, onAim, className }: DishArrayProps) {
     }
 
     const loop = () => {
-      draw(false);
+      if (visible.current) draw(false);
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -268,7 +295,7 @@ export function DishArray({ roster, youId, onAim, className }: DishArrayProps) {
       cancelAnimationFrame(raf);
       ro.disconnect();
     };
-  }, [reduced, roster]);
+  }, [reduced, roster, visible]);
 
   return (
     <canvas
@@ -280,3 +307,5 @@ export function DishArray({ roster, youId, onAim, className }: DishArrayProps) {
     />
   );
 }
+
+export const DishArray = memo(DishArrayImpl);

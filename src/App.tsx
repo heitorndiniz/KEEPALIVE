@@ -48,7 +48,8 @@ export default function App() {
   return (
     <AudioProvider>
       <RouterProvider>
-        <div className="starfield flex min-h-dvh flex-col">
+        <div aria-hidden className="starfield" />
+        <div className="relative z-10 flex min-h-dvh flex-col">
           <NavBar />
           <main className="flex flex-1 flex-col">
             <Routes />

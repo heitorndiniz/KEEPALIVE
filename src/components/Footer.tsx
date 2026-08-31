@@ -4,28 +4,16 @@ export function Footer() {
   return (
     <footer className="mt-16 border-t border-signal-dim/50 px-4 py-10 sm:px-6">
       <div className="mx-auto flex max-w-3xl flex-col gap-4 text-[11px] leading-relaxed tracking-widest text-signal-dim">
-        {(SOCIAL.x !== "" || SOCIAL.telegram !== "") && (
+        {SOCIAL.x !== "" && (
           <div className="flex gap-8">
-            {SOCIAL.x !== "" && (
-              <a
-                className="hover:text-signal"
-                href={SOCIAL.x}
-                target="_blank"
-                rel="noreferrer"
-              >
-                X
-              </a>
-            )}
-            {SOCIAL.telegram !== "" && (
-              <a
-                className="hover:text-signal"
-                href={SOCIAL.telegram}
-                target="_blank"
-                rel="noreferrer"
-              >
-                TELEGRAM
-              </a>
-            )}
+            <a
+              className="hover:text-signal"
+              href={SOCIAL.x}
+              target="_blank"
+              rel="noreferrer"
+            >
+              X
+            </a>
           </div>
         )}
         <p>

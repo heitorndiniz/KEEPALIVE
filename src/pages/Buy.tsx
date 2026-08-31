@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CONTRACT_ADDRESS, PUMP_URL } from "../config";
+import { CONTRACT_ADDRESS, PUMP_URL, SOCIAL } from "../config";
 
 const STEPS: Array<[string, string, string]> = [
   [
@@ -77,9 +77,25 @@ export function Buy() {
             </button>
           </div>
         ) : (
-          <p className="mt-3 text-sm tracking-widest text-amber bloom-amber">
-            PUBLISHED AT LAUNCH — TRUST ONLY OFFICIAL CHANNELS.
-          </p>
+          <div className="mt-3 flex flex-col gap-2">
+            <p className="text-sm tracking-widest text-amber bloom-amber">
+              PUBLISHED AT LAUNCH — TRUST ONLY OFFICIAL CHANNELS.
+            </p>
+            {SOCIAL.x !== "" && (
+              <p className="text-[11px] leading-relaxed tracking-widest text-signal-dim">
+                THE ONLY OFFICIAL CHANNEL IS{" "}
+                <a
+                  href={SOCIAL.x}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-signal underline underline-offset-4 hover:text-amber"
+                >
+                  X.COM/KEEPALIVESOL
+                </a>
+                . THE ADDRESS WILL BE POSTED THERE AND NOWHERE ELSE.
+              </p>
+            )}
+          </div>
         )}
         {PUMP_URL !== "" && (
           <a

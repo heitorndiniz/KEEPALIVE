@@ -74,6 +74,41 @@ input[type="range"] {
   accent-color: var(--color-signal);
 }
 
+/*
+ * Cursor — a tracking reticle, phosphor green at rest and amber over anything
+ * you can act on. Inline SVG so it costs no request; hotspot is dead centre
+ * (12 12) so the crosshair sits exactly on the point being aimed at. The
+ * `%23` sequences are URL-encoded `#`, and the audit script decodes them so
+ * these still count against the five-colour rule.
+ */
+body {
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cg fill='none' stroke='%2335F0A0' stroke-width='1.4'%3E%3Cpath d='M12 2.5v5.5M12 16v5.5M2.5 12h5.5M16 12h5.5'/%3E%3Ccircle cx='12' cy='12' r='3.2'/%3E%3C/g%3E%3C/svg%3E")
+      12 12,
+    crosshair;
+}
+
+a,
+button,
+label,
+summary,
+[role="button"],
+input[type="range"],
+canvas {
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cg fill='none' stroke='%23FFB43D' stroke-width='1.5'%3E%3Cpath d='M12 1.5v5M12 17.5v5M1.5 12h5M17.5 12h5'/%3E%3Ccircle cx='12' cy='12' r='4.5'/%3E%3C/g%3E%3Ccircle cx='12' cy='12' r='1.6' fill='%23FFB43D'/%3E%3C/svg%3E")
+      12 12,
+    pointer;
+}
+
+/* text still needs a text cursor — reticles are for aiming, not for reading */
+input[type="text"],
+textarea,
+code,
+pre {
+  cursor: text;
+}
+
 /* phosphor bloom — exactly one shadow per class, never stacked */
 .bloom {
   text-shadow: 0 0 6px #35f0a052;
@@ -83,8 +118,21 @@ input[type="range"] {
   text-shadow: 0 0 8px #ffb43d5c;
 }
 
-/* CRT scanlines overlay */
+/*
+ * CRT scanlines overlay.
+ *
+ * Drifts with `transform`, never `background-position`: this layer covers the
+ * whole viewport and sits above everything, so animating a paint property
+ * here forces a full-screen repaint on every frame. A transform stays on the
+ * compositor and costs nothing. The extra 6px of height hides the seam the
+ * translation would otherwise expose.
+ */
 .scanlines {
+  position: fixed;
+  top: -3px;
+  left: 0;
+  right: 0;
+  height: calc(100dvh + 6px);
   background: repeating-linear-gradient(
     to bottom,
     #05080b00 0,
@@ -92,29 +140,39 @@ input[type="range"] {
     #05080b80 2px,
     #05080b80 3px
   );
+  contain: layout paint;
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .scanlines {
+    will-change: transform;
     animation: scan-drift 4s linear infinite;
   }
 }
 
 @keyframes scan-drift {
   from {
-    background-position-y: 0;
+    transform: translate3d(0, 0, 0);
   }
   to {
-    background-position-y: 3px;
+    transform: translate3d(0, 3px, 0);
   }
 }
 
-/* faint tiled starfield behind everything, drifting very slowly */
+/*
+ * Faint tiled starfield, on its own fixed layer behind the content rather
+ * than painted onto the wrapper that holds it — otherwise every step of the
+ * drift repaints the entire page, text and all.
+ */
 .starfield {
+  position: fixed;
+  inset: 0;
   background-color: var(--color-void);
   background-image: url("/img/starfield.svg");
   background-size: 900px auto;
   background-repeat: repeat;
+  pointer-events: none;
+  contain: layout paint;
 }
 
 @media (prefers-reduced-motion: no-preference) {

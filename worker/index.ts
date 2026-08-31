@@ -503,7 +503,10 @@ export default {
       });
     }
 
-    // Static assets and SPA routes are served before the Worker runs.
-    return new Response("not found", { status: 404 });
+    // Everything else is the site itself. Handing the request to the assets
+    // binding lets `not_found_handling: single-page-application` return the
+    // shell for client-side routes, so a direct load or refresh of /probe
+    // works instead of 404ing.
+    return env.ASSETS.fetch(request);
   },
 } satisfies ExportedHandler<Env>;

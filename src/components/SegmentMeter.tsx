@@ -1,3 +1,4 @@
+import { memo } from "react";
 interface SegmentMeterProps {
   /** 0..1 */
   value: number;
@@ -11,7 +12,7 @@ interface SegmentMeterProps {
  * The leading segment pulses so the meter reads as live even when the count
  * is holding steady.
  */
-export function SegmentMeter({
+function SegmentMeterImpl({
   value,
   segments = 28,
   locked = false,
@@ -40,3 +41,6 @@ export function SegmentMeter({
     </div>
   );
 }
+
+// memoised: the station re-renders every second for its clocks
+export const SegmentMeter = memo(SegmentMeterImpl);

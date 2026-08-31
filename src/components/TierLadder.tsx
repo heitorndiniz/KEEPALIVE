@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { tierFor, type Tier } from "../lib/signal";
 
 interface TierLadderProps {
@@ -17,7 +18,7 @@ const RUNGS: Array<{ tier: Tier; from: number; label: string; detail: string }> 
  * the exact gap to the next one. No countdown, no scarcity — just the
  * published mechanic, made legible.
  */
-export function TierLadder({ listeners, threshold }: TierLadderProps) {
+function TierLadderImpl({ listeners, threshold }: TierLadderProps) {
   const current = tierFor(listeners, threshold);
 
   return (
@@ -74,3 +75,6 @@ export function TierLadder({ listeners, threshold }: TierLadderProps) {
     </ol>
   );
 }
+
+// memoised: the station re-renders every second for its clocks
+export const TierLadder = memo(TierLadderImpl);

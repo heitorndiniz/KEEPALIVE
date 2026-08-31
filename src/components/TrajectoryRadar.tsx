@@ -1,7 +1,8 @@
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import { useAudio } from "../lib/AudioProvider";
 import { radarPing, radarSweep } from "../lib/audio";
 import { PALETTE } from "../lib/palette";
+import { useInViewRef } from "../lib/useInView";
 import { useReducedMotion } from "../lib/useReducedMotion";
 
 /**
@@ -80,8 +81,9 @@ const RETURNS: Array<{ angle: number; freq: number }> = [
   },
 ];
 
-export function TrajectoryRadar({ className }: { className?: string }) {
+function TrajectoryRadarImpl({ className }: { className?: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const visible = useInViewRef(canvasRef);
   const reduced = useReducedMotion();
   const { enabled } = useAudio();
   const audioRef = useRef(enabled);
@@ -135,20 +137,33 @@ export function TrajectoryRadar({ className }: { className?: string }) {
       ctx.stroke();
       ctx.globalAlpha = 1;
 
+      // Everything below batches by brightness instead of setting shadowBlur
+      // per item. Two buckets — lit and unlit — is one stroke each, and the
+      // halo comes from a wide faint pass rather than a per-shape blur.
+
       // planets — flare when the sweep crosses them
+      const planetLit: typeof PLANETS = [];
+      const planetDim: typeof PLANETS = [];
       for (const p of PLANETS) {
         const glow = staticFrame
           ? 0.5
           : sweepGlow(theta, Math.atan2(p.y - CENTER, p.x - CENTER));
+        (glow > 0.55 ? planetLit : planetDim).push(p);
+      }
+      ctx.lineWidth = Math.max(1.5, 1.2 * dpr);
+      for (const [group, color, alpha] of [
+        [planetDim, PALETTE.signalDim, 0.6],
+        [planetLit, PALETTE.signal, 1],
+      ] as const) {
+        if (group.length === 0) continue;
         ctx.beginPath();
-        ctx.strokeStyle = glow > 0.55 ? PALETTE.signal : PALETTE.signalDim;
-        ctx.globalAlpha = 0.5 + 0.5 * glow;
-        ctx.lineWidth = Math.max(1.5, 1.2 * dpr);
-        ctx.shadowColor = PALETTE.signal;
-        ctx.shadowBlur = 10 * glow;
-        ctx.arc(px(p.x), px(p.y), px(p.r), 0, Math.PI * 2);
+        for (const p of group) {
+          ctx.moveTo(px(p.x) + px(p.r), px(p.y));
+          ctx.arc(px(p.x), px(p.y), px(p.r), 0, Math.PI * 2);
+        }
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = alpha;
         ctx.stroke();
-        ctx.shadowBlur = 0;
       }
       ctx.globalAlpha = 1;
 
@@ -156,45 +171,61 @@ export function TrajectoryRadar({ className }: { className?: string }) {
       ctx.beginPath();
       ctx.strokeStyle = PALETTE.amber;
       ctx.lineWidth = Math.max(1.5, 1.2 * dpr);
-      ctx.shadowColor = PALETTE.amber;
-      ctx.shadowBlur = staticFrame ? 4 : 4 + 6 * sweepGlow(theta, Math.atan2(DEPARTURE.y - CENTER, DEPARTURE.x - CENTER));
       ctx.arc(px(DEPARTURE.x), px(DEPARTURE.y), px(DEPARTURE.r), 0, Math.PI * 2);
       ctx.stroke();
-      ctx.shadowBlur = 0;
 
       // trajectory dots — phosphor trail behind the sweep
-      for (const dot of DOTS) {
-        const glow = staticFrame ? 0.7 : sweepGlow(theta, dot.angle);
+      const dotLit: Array<{ x: number; y: number; g: number }> = [];
+      const dotDim: Array<{ x: number; y: number; g: number }> = [];
+      for (const d of DOTS) {
+        const g = staticFrame ? 0.7 : sweepGlow(theta, d.angle);
+        (g > 0.05 ? dotLit : dotDim).push({ x: d.x, y: d.y, g });
+      }
+      for (const [group, color, alpha] of [
+        [dotDim, PALETTE.signalDim, 0.35],
+        [dotLit, PALETTE.signal, 0.95],
+      ] as const) {
+        if (group.length === 0) continue;
         ctx.beginPath();
-        ctx.fillStyle = glow > 0.05 ? PALETTE.signal : PALETTE.signalDim;
-        ctx.globalAlpha = 0.3 + 0.7 * glow;
-        ctx.shadowColor = PALETTE.signal;
-        ctx.shadowBlur = 8 * glow;
-        ctx.arc(px(dot.x), px(dot.y), px(2 + 2.5 * glow), 0, Math.PI * 2);
+        for (const d of group) {
+          const r = px(2 + 2.5 * d.g);
+          ctx.moveTo(px(d.x) + r, px(d.y));
+          ctx.arc(px(d.x), px(d.y), r, 0, Math.PI * 2);
+        }
+        ctx.fillStyle = color;
+        ctx.globalAlpha = alpha;
         ctx.fill();
-        ctx.shadowBlur = 0;
       }
       ctx.globalAlpha = 1;
 
       // the sweep itself: leading line + a few decaying trailing lines
       if (!staticFrame) {
         const reach = px(392);
-        for (let i = 0; i < 6; i++) {
-          const a = theta - i * 0.035;
-          ctx.beginPath();
-          ctx.strokeStyle = PALETTE.signal;
-          ctx.globalAlpha = i === 0 ? 0.9 : 0.35 * (1 - i / 6);
-          ctx.lineWidth = Math.max(1.5, (i === 0 ? 1.4 : 1) * dpr);
-          ctx.shadowColor = PALETTE.signal;
-          ctx.shadowBlur = i === 0 ? 8 : 0;
+        const rayTo = (a: number) => {
           ctx.moveTo(px(CENTER), px(CENTER));
           ctx.lineTo(
             px(CENTER) + Math.cos(a) * reach,
             px(CENTER) + Math.sin(a) * reach,
           );
-          ctx.stroke();
-          ctx.shadowBlur = 0;
-        }
+        };
+
+        // trailing decay, all in one stroke
+        ctx.beginPath();
+        for (let i = 1; i < 6; i++) rayTo(theta - i * 0.035);
+        ctx.strokeStyle = PALETTE.signal;
+        ctx.globalAlpha = 0.22;
+        ctx.lineWidth = Math.max(1.5, 1 * dpr);
+        ctx.stroke();
+
+        // leading edge, wide faint pass then tight bright pass
+        ctx.beginPath();
+        rayTo(theta);
+        ctx.globalAlpha = 0.18;
+        ctx.lineWidth = 5 * dpr;
+        ctx.stroke();
+        ctx.globalAlpha = 0.9;
+        ctx.lineWidth = Math.max(1.5, 1.4 * dpr);
+        ctx.stroke();
         ctx.globalAlpha = 1;
 
         // center hub
@@ -219,6 +250,13 @@ export function TrajectoryRadar({ className }: { className?: string }) {
       theta = norm(theta);
 
       const loop = (t: number) => {
+        // scrolled away: stop advancing and stop drawing, and drop the clock
+        // so the sweep does not jump (or fire a burst of pings) on return
+        if (!visible.current) {
+          lastT = 0;
+          raf = requestAnimationFrame(loop);
+          return;
+        }
         if (lastT !== 0) {
           const swept = ((t - lastT) / SWEEP_PERIOD_MS) * TAU;
           const prev = theta;
@@ -247,3 +285,5 @@ export function TrajectoryRadar({ className }: { className?: string }) {
 
   return <canvas ref={canvasRef} className={className} aria-hidden />;
 }
+
+export const TrajectoryRadar = memo(TrajectoryRadarImpl);

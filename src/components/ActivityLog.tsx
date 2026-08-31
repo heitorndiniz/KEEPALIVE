@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { LogLine } from "../lib/useStation";
 
 function hhmmss(ms: number): string {
@@ -17,7 +18,7 @@ const TONE: Record<LogLine["kind"], string> = {
  * nothing is replayed, padded or invented. Empty until the first event, and
  * the component is not rendered at all in that case.
  */
-export function ActivityLog({ log }: { log: LogLine[] }) {
+function ActivityLogImpl({ log }: { log: LogLine[] }) {
   if (log.length === 0) return null;
 
   return (
@@ -40,3 +41,6 @@ export function ActivityLog({ log }: { log: LogLine[] }) {
     </section>
   );
 }
+
+// memoised: the station re-renders every second for its clocks
+export const ActivityLog = memo(ActivityLogImpl);
